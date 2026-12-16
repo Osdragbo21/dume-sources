@@ -1,5 +1,7 @@
 import { BadRequestError } from '../errors/AppError.js';
 import { AnimeFlvProvider } from './animeflvProvider.js';
+import { JkAnimeProvider } from './jkanimeProvider.js';
+import { LatAnimeProvider } from './latanimeProvider.js';
 import { TioAnimeProvider } from './tioanimeProvider.js';
 import type { ProviderInfo, SourceProvider } from './types.js';
 
@@ -37,6 +39,8 @@ export class ProviderRegistry {
 export function createDefaultRegistry(options: {
   animeflvBaseUrl?: string;
   tioanimeBaseUrl?: string;
+  latanimeBaseUrl?: string;
+  jkanimeBaseUrl?: string;
   timeoutMs?: number;
 } = {}): ProviderRegistry {
   return new ProviderRegistry(
@@ -47,6 +51,14 @@ export function createDefaultRegistry(options: {
       }),
       new TioAnimeProvider({
         baseUrl: options.tioanimeBaseUrl,
+        timeoutMs: options.timeoutMs,
+      }),
+      new LatAnimeProvider({
+        baseUrl: options.latanimeBaseUrl,
+        timeoutMs: options.timeoutMs,
+      }),
+      new JkAnimeProvider({
+        baseUrl: options.jkanimeBaseUrl,
         timeoutMs: options.timeoutMs,
       }),
     ],

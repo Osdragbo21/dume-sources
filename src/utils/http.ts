@@ -8,6 +8,18 @@ export interface FetchHtmlOptions {
   fetchImpl?: FetchLike;
 }
 
+export interface FetchResponseOptions extends FetchHtmlOptions {
+  method?: 'GET' | 'POST';
+  headers?: Record<string, string>;
+  body?: string;
+}
+
+export interface FetchResponseResult {
+  body: string;
+  headers: Headers;
+  status: number;
+}
+
 const DEFAULT_HEADERS: Record<string, string> = {
   'User-Agent':
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
@@ -19,13 +31,13 @@ const CLOUDFLARE_CHALLENGE_RE =
   /Just a moment|cf-browser-verification|turnstile|challenge-platform/i;
 
 /**
- * Fetches an HTML document with defensive timeout and caller AbortSignal propagation,
- * normalizing HTTP/network/Cloudflare errors into structured AppErrors.
+ * Fetches an upstream HTTP resource with defensive timeout and caller AbortSignal propagation,
+ * returning both body text and response headers while normalizing errors into AppErrors.
  */
-export async function fetchHtml(
+export async function fetchResponse(
   url: string,
-  options: FetchHtmlOptions,
-): Promise<string> {
+  options: FetchResponseOptions,
+): Promise<FetchResponseResult> {
   const fetchFn = options.fetchImpl ?? fetch;
   const timeoutSignal = AbortSignal.timeout(options.timeoutMs);
   const combinedSignal = options.signal
@@ -35,8 +47,12 @@ export async function fetchHtml(
   let response: Response;
   try {
     response = await fetchFn(url, {
-      method: 'GET',
-      headers: DEFAULT_HEADERS,
+      method: options.method ?? 'GET',
+      headers: {
+        ...DEFAULT_HEADERS,
+        ...options.headers,
+      },
+      body: options.body,
       signal: combinedSignal,
     });
   } catch (error) {
@@ -97,7 +113,50 @@ export async function fetchHtml(
     );
   }
 
-  return body;
+  return {
+    body,
+    headers: response.headers,
+    status: response.status,
+  };
+}
+
+/**
+ * Fetches an HTML document with defensive timeout and caller AbortSignal propagation,
+ * normalizing HTTP/network/Cloudflare errors into structured AppErrors.
+ */
+export async function fetchHtml(
+  url: string,
+  options: FetchHtmlOptions,
+): Promise<string> {
+  const result = await fetchResponse(url, options);
+  return result.body;
+}
+
+/**
+ * Extracts cookie `name=value` pairs from Set-Cookie headers for subsequent AJAX calls.
+ */
+export function extractCookieHeader(headers: Headers): string {
+  const withGetSetCookie = headers as Headers & { getSetCookie?: () => string[] };
+  if (typeof withGetSetCookie.getSetCookie === 'function') {
+    const list = withGetSetCookie.getSetCookie();
+    if (list.length > 0) {
+      return list
+        .map((cookie) => cookie.split(';')[0]?.trim() ?? '')
+        .filter((pair) => pair.includes('='))
+        .join('; ');
+    }
+  }
+
+  const single = headers.get('set-cookie');
+  if (!single) {
+    return '';
+  }
+
+  return single
+    .split(/,(?=[^;,\s]+=)/)
+    .map((cookie) => cookie.split(';')[0]?.trim() ?? '')
+    .filter((pair) => pair.includes('='))
+    .join('; ');
 }
 
 function isTimeoutError(error: unknown): boolean {

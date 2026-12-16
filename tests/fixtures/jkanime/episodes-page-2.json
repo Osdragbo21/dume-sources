@@ -1,0 +1,11 @@
+{
+  "current_page": 2,
+  "last_page": 2,
+  "per_page": 3,
+  "total": 5,
+  "data": [
+    { "id": 2718, "number": 5, "title": "Naruto 5" },
+    { "id": 2716, "number": 3, "title": "Naruto 3 duplicate" },
+    { "id": 2717, "number": 4, "title": "Naruto 4" }
+  ]
+}

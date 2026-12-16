@@ -135,24 +135,66 @@ export function classifySourceKind(url: string): SourceKind {
 }
 
 const SERVER_PRIORITY_MAP: Record<string, number> = {
+  tengu: 1,
+  desu: 1,
   sw: 1,
   streamwish: 1,
   wish: 1,
+  magi: 2,
+  filemoon: 2,
   yourupload: 2,
+  byse: 2,
+  ok: 3,
   okru: 3,
   'ok.ru': 3,
+  voe: 3,
+  mp4upload: 3,
   stape: 4,
   streamtape: 4,
+  mixdrop: 4,
+  filelions: 4,
+  dsvplay: 4,
   mega: 5,
+  doodstream: 5,
+  hexload: 5,
+  savefiles: 5,
   fembed: 6,
   streamsb: 6,
   sb: 6,
   amus: 7,
   mepu: 7,
+  desuka: 7,
   netu: 8,
   hqq: 8,
   maru: 8,
 };
+
+/**
+ * Decodes a Base64-encoded URL and strictly validates it as http:// or https://.
+ */
+export function decodeBase64Url(
+  encoded: string | undefined | null,
+  baseUrl: string,
+): string | null {
+  if (!encoded) {
+    return null;
+  }
+  const trimmed = encoded.trim();
+  if (!trimmed) {
+    return null;
+  }
+  if (!/^[A-Za-z0-9+/=_-]+$/.test(trimmed)) {
+    return null;
+  }
+
+  try {
+    const normalizedB64 = trimmed.replace(/-/g, '+').replace(/_/g, '/');
+    const decoded = Buffer.from(normalizedB64, 'base64').toString('utf8').trim();
+    return normalizeHttpUrl(decoded, baseUrl);
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Returns server stability priority where 1 is the highest priority.

@@ -11,6 +11,8 @@ const env = loadEnv();
 const registry = createDefaultRegistry({
   animeflvBaseUrl: env.ANIMEFLV_BASE_URL,
   tioanimeBaseUrl: env.TIOANIME_BASE_URL,
+  latanimeBaseUrl: env.LATANIME_BASE_URL,
+  jkanimeBaseUrl: env.JKANIME_BASE_URL,
   timeoutMs: env.UPSTREAM_TIMEOUT_MS,
 });
 
