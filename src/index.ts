@@ -1,0 +1,33 @@
+import 'dotenv/config';
+import { createRequire } from 'node:module';
+import { createApp } from './app.js';
+import { loadEnv } from './config/env.js';
+import { createDefaultRegistry } from './providers/index.js';
+
+const require = createRequire(import.meta.url);
+const pkg = require('../package.json') as { version?: string };
+
+const env = loadEnv();
+const registry = createDefaultRegistry({
+  animeflvBaseUrl: env.ANIMEFLV_BASE_URL,
+  tioanimeBaseUrl: env.TIOANIME_BASE_URL,
+  timeoutMs: env.UPSTREAM_TIMEOUT_MS,
+});
+
+const app = createApp({
+  version: pkg.version ?? '0.1.0',
+  allowedOrigins: env.ALLOWED_ORIGINS,
+  registry,
+  listTtlMs: env.CACHE_TTL_LIST_MS,
+  sourcesTtlMs: env.CACHE_TTL_SOURCES_MS,
+});
+
+app.listen(env.PORT, () => {
+  const providerIds = registry
+    .list()
+    .map((p) => p.id)
+    .join(', ');
+  console.log(
+    `[dume-sources] Listening on http://localhost:${env.PORT} (providers: ${providerIds})`,
+  );
+});
