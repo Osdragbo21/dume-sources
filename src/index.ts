@@ -22,12 +22,12 @@ const app = createApp({
   sourcesTtlMs: env.CACHE_TTL_SOURCES_MS,
 });
 
-app.listen(env.PORT, () => {
+app.listen(env.PORT, '0.0.0.0', () => {
   const providerIds = registry
     .list()
     .map((p) => p.id)
     .join(', ');
   console.log(
-    `[dume-sources] Listening on http://localhost:${env.PORT} (providers: ${providerIds})`,
+    `[dume-sources] Listening on http://0.0.0.0:${env.PORT} (providers: ${providerIds})`,
   );
 });
