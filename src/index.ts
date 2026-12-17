@@ -13,6 +13,7 @@ const registry = createDefaultRegistry({
   tioanimeBaseUrl: env.TIOANIME_BASE_URL,
   latanimeBaseUrl: env.LATANIME_BASE_URL,
   jkanimeBaseUrl: env.JKANIME_BASE_URL,
+  monoschinosBaseUrl: env.MONOSCHINOS_BASE_URL,
   timeoutMs: env.UPSTREAM_TIMEOUT_MS,
 });
 

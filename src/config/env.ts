@@ -24,6 +24,7 @@ const rawEnvSchema = z.object({
   TIOANIME_BASE_URL: httpOriginSchema.default('https://tioanime.com'),
   LATANIME_BASE_URL: httpOriginSchema.default('https://latanime.org'),
   JKANIME_BASE_URL: httpOriginSchema.default('https://jkanime.net'),
+  MONOSCHINOS_BASE_URL: httpOriginSchema.default('https://monoschinos.st'),
   UPSTREAM_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
   CACHE_TTL_LIST_MS: z.coerce.number().int().positive().default(900000),
   CACHE_TTL_SOURCES_MS: z.coerce.number().int().positive().default(300000),
@@ -36,6 +37,7 @@ export interface EnvConfig {
   TIOANIME_BASE_URL: string;
   LATANIME_BASE_URL: string;
   JKANIME_BASE_URL: string;
+  MONOSCHINOS_BASE_URL: string;
   UPSTREAM_TIMEOUT_MS: number;
   CACHE_TTL_LIST_MS: number;
   CACHE_TTL_SOURCES_MS: number;
@@ -59,6 +61,7 @@ export function loadEnv(rawEnv: NodeJS.ProcessEnv = process.env): EnvConfig {
     TIOANIME_BASE_URL: parsed.TIOANIME_BASE_URL,
     LATANIME_BASE_URL: parsed.LATANIME_BASE_URL,
     JKANIME_BASE_URL: parsed.JKANIME_BASE_URL,
+    MONOSCHINOS_BASE_URL: parsed.MONOSCHINOS_BASE_URL,
     UPSTREAM_TIMEOUT_MS: parsed.UPSTREAM_TIMEOUT_MS,
     CACHE_TTL_LIST_MS: parsed.CACHE_TTL_LIST_MS,
     CACHE_TTL_SOURCES_MS: parsed.CACHE_TTL_SOURCES_MS,

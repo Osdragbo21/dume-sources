@@ -1,0 +1,11 @@
+{
+  "paginate_url": "https://monoschinos.st/ajax/caplist/4",
+  "perpage": 50,
+  "eps": [
+    { "num": 12.5 },
+    { "num": 2 },
+    { "num": 1 },
+    { "num": 2 },
+    { "num": 0 }
+  ]
+}

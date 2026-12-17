@@ -2,6 +2,7 @@ import { BadRequestError } from '../errors/AppError.js';
 import { AnimeFlvProvider } from './animeflvProvider.js';
 import { JkAnimeProvider } from './jkanimeProvider.js';
 import { LatAnimeProvider } from './latanimeProvider.js';
+import { MonosChinosProvider } from './monoschinosProvider.js';
 import { TioAnimeProvider } from './tioanimeProvider.js';
 import type { ProviderInfo, SourceProvider } from './types.js';
 
@@ -41,6 +42,7 @@ export function createDefaultRegistry(options: {
   tioanimeBaseUrl?: string;
   latanimeBaseUrl?: string;
   jkanimeBaseUrl?: string;
+  monoschinosBaseUrl?: string;
   timeoutMs?: number;
 } = {}): ProviderRegistry {
   return new ProviderRegistry(
@@ -59,6 +61,10 @@ export function createDefaultRegistry(options: {
       }),
       new JkAnimeProvider({
         baseUrl: options.jkanimeBaseUrl,
+        timeoutMs: options.timeoutMs,
+      }),
+      new MonosChinosProvider({
+        baseUrl: options.monoschinosBaseUrl,
         timeoutMs: options.timeoutMs,
       }),
     ],
