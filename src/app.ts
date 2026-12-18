@@ -3,6 +3,7 @@ import { NotFoundError } from './errors/AppError.js';
 import { createCorsPnaMiddleware } from './middleware/corsPna.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import type {
+  DiagnosticsResponse,
   EpisodesResponse,
   ProviderRegistry,
   SearchResponse,
@@ -10,6 +11,7 @@ import type {
 } from './providers/index.js';
 import { createApiRouter } from './routes/api.js';
 import { TtlCache } from './utils/cache.js';
+import type { FetchLike } from './utils/http.js';
 
 export interface CreateAppOptions {
   version?: string;
@@ -17,8 +19,12 @@ export interface CreateAppOptions {
   registry: ProviderRegistry;
   listCache?: TtlCache<SearchResponse | EpisodesResponse>;
   sourcesCache?: TtlCache<SourcesResponse>;
+  diagnosticsCache?: TtlCache<DiagnosticsResponse>;
   listTtlMs?: number;
   sourcesTtlMs?: number;
+  diagnosticsTtlMs?: number;
+  diagnosticsTimeoutMs?: number;
+  diagnosticsFetch?: FetchLike;
 }
 
 export function createApp(options: CreateAppOptions): Express {
@@ -35,6 +41,11 @@ export function createApp(options: CreateAppOptions): Express {
     new TtlCache<SourcesResponse>({
       defaultTtlMs: options.sourcesTtlMs ?? 300_000,
     });
+  const diagnosticsCache =
+    options.diagnosticsCache ??
+    new TtlCache<DiagnosticsResponse>({
+      defaultTtlMs: options.diagnosticsTtlMs ?? 60_000,
+    });
 
   app.use(createCorsPnaMiddleware(options.allowedOrigins));
   app.use(
@@ -44,6 +55,9 @@ export function createApp(options: CreateAppOptions): Express {
       registry: options.registry,
       listCache,
       sourcesCache,
+      diagnosticsCache,
+      diagnosticsTimeoutMs: options.diagnosticsTimeoutMs,
+      diagnosticsFetch: options.diagnosticsFetch,
     }),
   );
 

@@ -257,6 +257,10 @@ export function parseLatAnimeSourcesHtml(
 export class LatAnimeProvider implements SourceProvider {
   public readonly id = 'latanime';
   public readonly name = 'LatAnime';
+  public readonly languages = ['SUB', 'DUB'] as const;
+  public readonly supportsDonghua = false;
+  public readonly status = 'ok' as const;
+  public readonly probeUrl: string;
 
   private readonly baseUrl: string;
   private readonly timeoutMs: number;
@@ -264,6 +268,7 @@ export class LatAnimeProvider implements SourceProvider {
 
   constructor(options: LatAnimeProviderOptions = {}) {
     this.baseUrl = (options.baseUrl ?? 'https://latanime.org').replace(/\/+$/, '');
+    this.probeUrl = this.baseUrl;
     this.timeoutMs = options.timeoutMs ?? 10000;
     this.fetchImpl = options.fetchImpl;
   }

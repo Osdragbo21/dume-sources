@@ -158,6 +158,10 @@ export function parseTioAnimeSourcesHtml(
 export class TioAnimeProvider implements SourceProvider {
   public readonly id = 'tioanime';
   public readonly name = 'TioAnime';
+  public readonly languages = ['SUB'] as const;
+  public readonly supportsDonghua = false;
+  public readonly status = 'ok' as const;
+  public readonly probeUrl: string;
 
   private readonly baseUrl: string;
   private readonly timeoutMs: number;
@@ -165,6 +169,7 @@ export class TioAnimeProvider implements SourceProvider {
 
   constructor(options: TioAnimeProviderOptions = {}) {
     this.baseUrl = (options.baseUrl ?? 'https://tioanime.com').replace(/\/+$/, '');
+    this.probeUrl = this.baseUrl;
     this.timeoutMs = options.timeoutMs ?? 10000;
     this.fetchImpl = options.fetchImpl;
   }

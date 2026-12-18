@@ -332,6 +332,10 @@ export function parseMonosChinosSourcesHtml(
 export class MonosChinosProvider implements SourceProvider {
   public readonly id = 'monoschinos';
   public readonly name = 'MonosChinos';
+  public readonly languages = ['SUB'] as const;
+  public readonly supportsDonghua = false;
+  public readonly status = 'ok' as const;
+  public readonly probeUrl: string;
 
   private readonly baseUrl: string;
   private readonly timeoutMs: number;
@@ -339,6 +343,7 @@ export class MonosChinosProvider implements SourceProvider {
 
   constructor(options: MonosChinosProviderOptions = {}) {
     this.baseUrl = (options.baseUrl ?? 'https://monoschinos.st').replace(/\/+$/, '');
+    this.probeUrl = this.baseUrl;
     this.timeoutMs = options.timeoutMs ?? 10000;
     this.fetchImpl = options.fetchImpl;
   }

@@ -336,6 +336,10 @@ export function parseJkAnimeSourcesHtml(
 export class JkAnimeProvider implements SourceProvider {
   public readonly id = 'jkanime';
   public readonly name = 'JkAnime';
+  public readonly languages = ['SUB', 'DUB'] as const;
+  public readonly supportsDonghua = true;
+  public readonly status = 'ok' as const;
+  public readonly probeUrl: string;
 
   private readonly baseUrl: string;
   private readonly timeoutMs: number;
@@ -343,6 +347,7 @@ export class JkAnimeProvider implements SourceProvider {
 
   constructor(options: JkAnimeProviderOptions = {}) {
     this.baseUrl = (options.baseUrl ?? 'https://jkanime.net').replace(/\/+$/, '');
+    this.probeUrl = this.baseUrl;
     this.timeoutMs = options.timeoutMs ?? 10000;
     this.fetchImpl = options.fetchImpl;
   }

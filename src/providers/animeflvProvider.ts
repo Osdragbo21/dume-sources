@@ -188,6 +188,10 @@ function mapLanguageBucket(bucketKey: string): SourceLanguage | null {
 export class AnimeFlvProvider implements SourceProvider {
   public readonly id = 'animeflv';
   public readonly name = 'AnimeFLV';
+  public readonly languages = ['SUB'] as const;
+  public readonly supportsDonghua = false;
+  public readonly status = 'ok' as const;
+  public readonly probeUrl: string;
 
   private readonly baseUrl: string;
   private readonly timeoutMs: number;
@@ -195,6 +199,7 @@ export class AnimeFlvProvider implements SourceProvider {
 
   constructor(options: AnimeFlvProviderOptions = {}) {
     this.baseUrl = (options.baseUrl ?? 'https://www3.animeflv.net').replace(/\/+$/, '');
+    this.probeUrl = this.baseUrl;
     this.timeoutMs = options.timeoutMs ?? 10000;
     this.fetchImpl = options.fetchImpl;
   }

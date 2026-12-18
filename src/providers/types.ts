@@ -43,11 +43,42 @@ export const videoSourceSchema = z.object({
 });
 export type VideoSource = z.infer<typeof videoSourceSchema>;
 
+export const providerStatusSchema = z.enum(['ok', 'degraded', 'maintenance']);
+export type ProviderStatus = z.infer<typeof providerStatusSchema>;
+
 export const providerInfoSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
+  languages: z.array(sourceLanguageSchema).optional(),
+  supportsDonghua: z.boolean().optional(),
+  status: providerStatusSchema.optional(),
 });
 export type ProviderInfo = z.infer<typeof providerInfoSchema>;
+
+export const diagnosticStatusSchema = z.enum([
+  'ok',
+  'blocked',
+  'timeout',
+  'maintenance',
+  'error',
+]);
+export type DiagnosticStatus = z.infer<typeof diagnosticStatusSchema>;
+
+export const providerDiagnosticSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  status: diagnosticStatusSchema,
+  httpStatus: z.number().int().nullable(),
+  latencyMs: z.number().nonnegative(),
+});
+export type ProviderDiagnostic = z.infer<typeof providerDiagnosticSchema>;
+
+export const diagnosticsResponseSchema = z.object({
+  ok: z.literal(true),
+  checkedAt: z.string().datetime(),
+  providers: z.array(providerDiagnosticSchema),
+});
+export type DiagnosticsResponse = z.infer<typeof diagnosticsResponseSchema>;
 
 export const healthResponseSchema = z.object({
   ok: z.literal(true),
@@ -82,6 +113,10 @@ export type SourcesResponse = z.infer<typeof sourcesResponseSchema>;
 export interface SourceProvider {
   readonly id: string;
   readonly name: string;
+  readonly languages?: readonly SourceLanguage[];
+  readonly supportsDonghua?: boolean;
+  readonly status?: ProviderStatus;
+  readonly probeUrl?: string;
   search(query: string, signal?: AbortSignal): Promise<SearchResult[]>;
   getEpisodes(slug: string, signal?: AbortSignal): Promise<EpisodeItem[]>;
   getSources(slug: string, episode: number, signal?: AbortSignal): Promise<VideoSource[]>;

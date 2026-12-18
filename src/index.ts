@@ -14,6 +14,7 @@ const registry = createDefaultRegistry({
   latanimeBaseUrl: env.LATANIME_BASE_URL,
   jkanimeBaseUrl: env.JKANIME_BASE_URL,
   monoschinosBaseUrl: env.MONOSCHINOS_BASE_URL,
+  maintenanceProviders: env.MAINTENANCE_PROVIDERS,
   timeoutMs: env.UPSTREAM_TIMEOUT_MS,
 });
 

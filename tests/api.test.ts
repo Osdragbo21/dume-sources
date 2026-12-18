@@ -2,10 +2,16 @@ import { createServer } from 'node:http';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
+import { loadEnv } from '../src/config/env.js';
 import { NotFoundError, UpstreamError, UpstreamTimeoutError } from '../src/errors/AppError.js';
-import { ProviderRegistry, type SourceProvider } from '../src/providers/index.js';
+import {
+  ProviderRegistry,
+  createDefaultRegistry,
+  type SourceProvider,
+} from '../src/providers/index.js';
 import type { EpisodesResponse, SearchResponse, SourcesResponse } from '../src/providers/types.js';
 import { TtlCache } from '../src/utils/cache.js';
+import { DEFAULT_SCRAPER_HEADERS } from '../src/utils/http.js';
 
 function createMockProvider(overrides: Partial<SourceProvider> = {}): SourceProvider {
   return {
@@ -60,7 +66,66 @@ describe('dume-sources REST API', () => {
       ok: true,
       name: 'dume-sources',
       version: '0.1.0',
-      providers: [{ id: 'animeflv', name: 'AnimeFLV' }],
+      providers: [{ id: 'animeflv', name: 'AnimeFLV', status: 'ok' }],
+    });
+  });
+
+  it('exposes provider capability metadata and MAINTENANCE_PROVIDERS status in /api/health without outbound requests', async () => {
+    const env = loadEnv({ MAINTENANCE_PROVIDERS: 'animeflv, monoschinos ' });
+    expect(env.MAINTENANCE_PROVIDERS).toEqual(['animeflv', 'monoschinos']);
+
+    const registry = createDefaultRegistry({
+      maintenanceProviders: env.MAINTENANCE_PROVIDERS,
+    });
+    const app = createApp({
+      version: '0.1.0',
+      allowedOrigins: ALLOWED_ORIGINS,
+      registry,
+    });
+
+    const res = await request(app).get('/api/health');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      ok: true,
+      name: 'dume-sources',
+      version: '0.1.0',
+      providers: [
+        {
+          id: 'animeflv',
+          name: 'AnimeFLV',
+          languages: ['SUB'],
+          supportsDonghua: false,
+          status: 'maintenance',
+        },
+        {
+          id: 'tioanime',
+          name: 'TioAnime',
+          languages: ['SUB'],
+          supportsDonghua: false,
+          status: 'ok',
+        },
+        {
+          id: 'latanime',
+          name: 'LatAnime',
+          languages: ['SUB', 'DUB'],
+          supportsDonghua: false,
+          status: 'ok',
+        },
+        {
+          id: 'jkanime',
+          name: 'JkAnime',
+          languages: ['SUB', 'DUB'],
+          supportsDonghua: true,
+          status: 'ok',
+        },
+        {
+          id: 'monoschinos',
+          name: 'MonosChinos',
+          languages: ['SUB'],
+          supportsDonghua: false,
+          status: 'maintenance',
+        },
+      ],
     });
   });
 
@@ -238,6 +303,187 @@ describe('dume-sources REST API', () => {
     } finally {
       resolvePending?.();
       await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it('probes providers in /api/diagnostics (200, HEAD 403 fallback, 403->blocked, maintenance, timeout) and cancels bodies', async () => {
+    const cancelSpy = vi.fn(async () => undefined);
+    const seenUserAgents: string[] = [];
+
+    const makeBody = (text = '') =>
+      ({
+        cancel: cancelSpy,
+        getReader: () => {
+          let read = false;
+          return {
+            read: async () => {
+              if (read || !text) {
+                return { value: undefined, done: true };
+              }
+              read = true;
+              return { value: new TextEncoder().encode(text), done: false };
+            },
+            cancel: cancelSpy,
+          };
+        },
+      }) as unknown as ReadableStream<Uint8Array>;
+
+    const diagnosticsFetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      const method = (init?.method ?? 'GET').toUpperCase();
+      const ua = new Headers(init?.headers).get('user-agent') ?? '';
+      seenUserAgents.push(ua);
+
+      if (url === 'https://ok.example.test') {
+        return { status: 200, headers: new Headers(), body: makeBody() } as unknown as Response;
+      }
+      if (url === 'https://head403.example.test') {
+        return {
+          status: method === 'HEAD' ? 403 : 200,
+          headers: new Headers(),
+          body: makeBody(),
+        } as unknown as Response;
+      }
+      if (url === 'https://blocked.example.test') {
+        return {
+          status: 403,
+          headers: new Headers({ 'cf-mitigated': 'challenge' }),
+          body: makeBody(),
+        } as unknown as Response;
+      }
+      if (url === 'https://timeout.example.test') {
+        return await new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(init.signal?.reason ?? new DOMException('Timed out', 'TimeoutError'));
+          });
+        });
+      }
+      return { status: 500, headers: new Headers(), body: makeBody() } as unknown as Response;
+    });
+
+    const registry = new ProviderRegistry(
+      [
+        createMockProvider({ id: 'p_ok', name: 'Ok', probeUrl: 'https://ok.example.test' }),
+        createMockProvider({
+          id: 'p_head403',
+          name: 'Head403Fallback',
+          probeUrl: 'https://head403.example.test',
+        }),
+        createMockProvider({
+          id: 'p_blocked',
+          name: 'Blocked',
+          probeUrl: 'https://blocked.example.test',
+        }),
+        createMockProvider({
+          id: 'p_maint',
+          name: 'Maint',
+          probeUrl: 'https://maint.example.test',
+        }),
+        createMockProvider({
+          id: 'p_timeout',
+          name: 'Timeout',
+          probeUrl: 'https://timeout.example.test',
+        }),
+        createMockProvider({
+          id: 'p_err',
+          name: 'Error',
+          probeUrl: 'https://error.example.test',
+        }),
+      ],
+      'p_ok',
+      ['p_maint'],
+    );
+
+    const app = createApp({
+      allowedOrigins: ALLOWED_ORIGINS,
+      registry,
+      diagnosticsTimeoutMs: 40,
+      diagnosticsFetch,
+    });
+
+    const res = await request(app).get('/api/diagnostics');
+    expect(res.status).toBe(200);
+    expect(res.body.ok).toBe(true);
+    expect(typeof res.body.checkedAt).toBe('string');
+    expect(res.body.providers).toEqual([
+      { id: 'p_ok', name: 'Ok', status: 'ok', httpStatus: 200, latencyMs: expect.any(Number) },
+      {
+        id: 'p_head403',
+        name: 'Head403Fallback',
+        status: 'ok',
+        httpStatus: 200,
+        latencyMs: expect.any(Number),
+      },
+      {
+        id: 'p_blocked',
+        name: 'Blocked',
+        status: 'blocked',
+        httpStatus: 403,
+        latencyMs: expect.any(Number),
+      },
+      {
+        id: 'p_maint',
+        name: 'Maint',
+        status: 'maintenance',
+        httpStatus: null,
+        latencyMs: 0,
+      },
+      {
+        id: 'p_timeout',
+        name: 'Timeout',
+        status: 'timeout',
+        httpStatus: null,
+        latencyMs: expect.any(Number),
+      },
+      {
+        id: 'p_err',
+        name: 'Error',
+        status: 'error',
+        httpStatus: 500,
+        latencyMs: expect.any(Number),
+      },
+    ]);
+
+    expect(
+      diagnosticsFetch.mock.calls.some(([u]) => String(u).includes('maint.example.test')),
+    ).toBe(false);
+    expect(seenUserAgents.every((ua) => ua === DEFAULT_SCRAPER_HEADERS['User-Agent'])).toBe(true);
+    expect(cancelSpy).toHaveBeenCalled();
+  });
+
+  it('caches /api/diagnostics results in memory for 60s', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-18T12:00:00.000Z'));
+
+    try {
+      const diagnosticsFetch = vi.fn(async () => new Response(null, { status: 200 }));
+      const registry = new ProviderRegistry([
+        createMockProvider({ id: 'p1', name: 'Provider 1', probeUrl: 'https://p1.example.test' }),
+      ]);
+
+      const app = createApp({
+        allowedOrigins: ALLOWED_ORIGINS,
+        registry,
+        diagnosticsFetch,
+      });
+
+      const first = await request(app).get('/api/diagnostics');
+      expect(first.status).toBe(200);
+      expect(diagnosticsFetch).toHaveBeenCalledTimes(1);
+
+      vi.advanceTimersByTime(59_000);
+      const second = await request(app).get('/api/diagnostics');
+      expect(second.status).toBe(200);
+      expect(second.body.checkedAt).toBe(first.body.checkedAt);
+      expect(diagnosticsFetch).toHaveBeenCalledTimes(1);
+
+      vi.advanceTimersByTime(1_000);
+      const third = await request(app).get('/api/diagnostics');
+      expect(third.status).toBe(200);
+      expect(diagnosticsFetch).toHaveBeenCalledTimes(2);
+      expect(third.body.checkedAt).not.toBe(first.body.checkedAt);
+    } finally {
+      vi.useRealTimers();
     }
   });
 });

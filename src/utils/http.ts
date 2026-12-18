@@ -20,7 +20,7 @@ export interface FetchResponseResult {
   status: number;
 }
 
-const DEFAULT_HEADERS: Record<string, string> = {
+export const DEFAULT_SCRAPER_HEADERS: Record<string, string> = {
   'User-Agent':
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
   Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
@@ -49,7 +49,7 @@ export async function fetchResponse(
     response = await fetchFn(url, {
       method: options.method ?? 'GET',
       headers: {
-        ...DEFAULT_HEADERS,
+        ...DEFAULT_SCRAPER_HEADERS,
         ...options.headers,
       },
       body: options.body,

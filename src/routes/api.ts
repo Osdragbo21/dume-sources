@@ -6,18 +6,24 @@ import {
   healthResponseSchema,
   searchResponseSchema,
   sourcesResponseSchema,
+  type DiagnosticsResponse,
   type EpisodesResponse,
   type ProviderRegistry,
   type SearchResponse,
   type SourcesResponse,
 } from '../providers/index.js';
 import type { TtlCache } from '../utils/cache.js';
+import { runDiagnostics } from '../utils/diagnostics.js';
+import type { FetchLike } from '../utils/http.js';
 
 export interface ApiRouterOptions {
   version: string;
   registry: ProviderRegistry;
   listCache: TtlCache<SearchResponse | EpisodesResponse>;
   sourcesCache: TtlCache<SourcesResponse>;
+  diagnosticsCache?: TtlCache<DiagnosticsResponse>;
+  diagnosticsTimeoutMs?: number;
+  diagnosticsFetch?: FetchLike;
 }
 
 const providerQuerySchema = z
@@ -104,7 +110,15 @@ function parseOrBadRequest<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, data:
 
 export function createApiRouter(options: ApiRouterOptions): Router {
   const router = Router();
-  const { version, registry, listCache, sourcesCache } = options;
+  const {
+    version,
+    registry,
+    listCache,
+    sourcesCache,
+    diagnosticsCache,
+    diagnosticsTimeoutMs = 3500,
+    diagnosticsFetch,
+  } = options;
 
   router.get('/health', (_req: Request, res: Response) => {
     const payload = healthResponseSchema.parse({
@@ -114,6 +128,32 @@ export function createApiRouter(options: ApiRouterOptions): Router {
       providers: registry.list(),
     });
     res.json(payload);
+  });
+
+  router.get('/diagnostics', async (_req: Request, res: Response, next: NextFunction) => {
+    const { signal, cleanup } = attachClientAbort(res);
+    try {
+      const probeAll = () =>
+        runDiagnostics(registry, {
+          timeoutMs: diagnosticsTimeoutMs,
+          signal,
+          fetchImpl: diagnosticsFetch,
+        });
+
+      const payload = diagnosticsCache
+        ? await diagnosticsCache.getOrSet('diagnostics:all', probeAll)
+        : await probeAll();
+
+      if (!signal.aborted && !res.writableEnded) {
+        res.json(payload);
+      }
+    } catch (error) {
+      if (!signal.aborted) {
+        next(error);
+      }
+    } finally {
+      cleanup();
+    }
   });
 
   router.get('/search', async (req: Request, res: Response, next: NextFunction) => {

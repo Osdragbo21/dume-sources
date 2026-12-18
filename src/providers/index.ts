@@ -4,17 +4,25 @@ import { JkAnimeProvider } from './jkanimeProvider.js';
 import { LatAnimeProvider } from './latanimeProvider.js';
 import { MonosChinosProvider } from './monoschinosProvider.js';
 import { TioAnimeProvider } from './tioanimeProvider.js';
-import type { ProviderInfo, SourceProvider } from './types.js';
+import type { ProviderInfo, ProviderStatus, SourceProvider } from './types.js';
 
 export class ProviderRegistry {
   private readonly providers = new Map<string, SourceProvider>();
   private readonly defaultProviderId: string;
+  private readonly maintenanceSet: Set<string>;
 
-  constructor(providers: SourceProvider[], defaultProviderId = 'animeflv') {
+  constructor(
+    providers: SourceProvider[],
+    defaultProviderId = 'animeflv',
+    maintenanceProviders: string[] = [],
+  ) {
     for (const provider of providers) {
       this.providers.set(provider.id, provider);
     }
     this.defaultProviderId = defaultProviderId;
+    this.maintenanceSet = new Set(
+      maintenanceProviders.map((id) => id.trim().toLowerCase()).filter(Boolean),
+    );
   }
 
   get(id?: string): SourceProvider {
@@ -29,11 +37,33 @@ export class ProviderRegistry {
     return provider;
   }
 
+  getAll(): SourceProvider[] {
+    return Array.from(this.providers.values());
+  }
+
+  getStatus(id: string): ProviderStatus {
+    const normalized = id.trim().toLowerCase();
+    if (this.maintenanceSet.has(normalized)) {
+      return 'maintenance';
+    }
+    return this.providers.get(normalized)?.status ?? 'ok';
+  }
+
   list(): ProviderInfo[] {
-    return Array.from(this.providers.values()).map((provider) => ({
-      id: provider.id,
-      name: provider.name,
-    }));
+    return Array.from(this.providers.values()).map((provider) => {
+      const info: ProviderInfo = {
+        id: provider.id,
+        name: provider.name,
+        status: this.getStatus(provider.id),
+      };
+      if (provider.languages !== undefined) {
+        info.languages = [...provider.languages];
+      }
+      if (provider.supportsDonghua !== undefined) {
+        info.supportsDonghua = provider.supportsDonghua;
+      }
+      return info;
+    });
   }
 }
 
@@ -43,6 +73,7 @@ export function createDefaultRegistry(options: {
   latanimeBaseUrl?: string;
   jkanimeBaseUrl?: string;
   monoschinosBaseUrl?: string;
+  maintenanceProviders?: string[];
   timeoutMs?: number;
 } = {}): ProviderRegistry {
   return new ProviderRegistry(
@@ -69,21 +100,31 @@ export function createDefaultRegistry(options: {
       }),
     ],
     'animeflv',
+    options.maintenanceProviders ?? [],
   );
 }
 
 export {
+  diagnosticStatusSchema,
+  diagnosticsResponseSchema,
   episodesResponseSchema,
   healthResponseSchema,
+  providerDiagnosticSchema,
+  providerInfoSchema,
+  providerStatusSchema,
   searchResponseSchema,
   sourcesResponseSchema,
 } from './types.js';
 
 export type {
+  DiagnosticStatus,
+  DiagnosticsResponse,
   EpisodeItem,
   EpisodesResponse,
   HealthResponse,
+  ProviderDiagnostic,
   ProviderInfo,
+  ProviderStatus,
   SearchResponse,
   SearchResult,
   SourceKind,
