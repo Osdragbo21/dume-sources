@@ -1,0 +1,62 @@
+{
+  "total": 501,
+  "limit": 500,
+  "offset": 0,
+  "data": [
+    {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "attributes": {
+        "chapter": "1",
+        "volume": "1",
+        "title": "El fin de la aventura (ES)",
+        "translatedLanguage": "es",
+        "pages": 30,
+        "externalUrl": null
+      }
+    },
+    {
+      "id": "22222222-2222-4222-8222-222222222222",
+      "attributes": {
+        "chapter": "1",
+        "volume": "1",
+        "title": "El fin de la aventura (LA)",
+        "translatedLanguage": "es-la",
+        "pages": 28,
+        "externalUrl": null
+      }
+    },
+    {
+      "id": "33333333-3333-4333-8333-333333333333",
+      "attributes": {
+        "chapter": "12.5",
+        "volume": "2",
+        "title": "Extra (short)",
+        "translatedLanguage": "es-la",
+        "pages": 8,
+        "externalUrl": null
+      }
+    },
+    {
+      "id": "44444444-4444-4444-8444-444444444444",
+      "attributes": {
+        "chapter": "12.5",
+        "volume": "2",
+        "title": "Extra (full)",
+        "translatedLanguage": "es-la",
+        "pages": 12,
+        "externalUrl": null
+      }
+    },
+    {
+      "id": "55555555-5555-4555-8555-555555555555",
+      "attributes": {
+        "chapter": "2",
+        "volume": "1",
+        "title": "External MangaPlus",
+        "translatedLanguage": "es",
+        "pages": 0,
+        "externalUrl": "https://mangaplus.shueisha.co.jp/viewer/123"
+      }
+    }
+  ]
+}

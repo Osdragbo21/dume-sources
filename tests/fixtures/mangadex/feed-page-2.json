@@ -1,0 +1,18 @@
+{
+  "total": 501,
+  "limit": 500,
+  "offset": 500,
+  "data": [
+    {
+      "id": "66666666-6666-4666-8666-666666666666",
+      "attributes": {
+        "chapter": "0",
+        "volume": null,
+        "title": "Prologo",
+        "translatedLanguage": "es",
+        "pages": 18,
+        "externalUrl": null
+      }
+    }
+  ]
+}

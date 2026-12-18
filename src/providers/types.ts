@@ -85,6 +85,16 @@ export const healthResponseSchema = z.object({
   name: z.literal('dume-sources'),
   version: z.string().min(1),
   providers: z.array(providerInfoSchema),
+  mangaProviders: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        name: z.string().min(1),
+        languages: z.array(z.string().min(1)).optional(),
+        status: providerStatusSchema.optional(),
+      }),
+    )
+    .optional(),
 });
 export type HealthResponse = z.infer<typeof healthResponseSchema>;
 

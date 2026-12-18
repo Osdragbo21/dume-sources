@@ -26,6 +26,9 @@ const rawEnvSchema = z.object({
   JKANIME_BASE_URL: httpOriginSchema.default('https://jkanime.net'),
   MONOSCHINOS_BASE_URL: httpOriginSchema.default('https://monoschinos.st'),
   MAINTENANCE_PROVIDERS: z.string().default(''),
+  MANGADEX_BASE_URL: httpOriginSchema.default('https://api.mangadex.org'),
+  NOVELCOOL_BASE_URL: httpOriginSchema.default('https://es.novelcool.com'),
+  MANGA_IMAGE_MAX_BYTES: z.coerce.number().int().positive().default(10_485_760),
   UPSTREAM_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
   CACHE_TTL_LIST_MS: z.coerce.number().int().positive().default(900000),
   CACHE_TTL_SOURCES_MS: z.coerce.number().int().positive().default(300000),
@@ -40,6 +43,9 @@ export interface EnvConfig {
   JKANIME_BASE_URL: string;
   MONOSCHINOS_BASE_URL: string;
   MAINTENANCE_PROVIDERS: string[];
+  MANGADEX_BASE_URL: string;
+  NOVELCOOL_BASE_URL: string;
+  MANGA_IMAGE_MAX_BYTES: number;
   UPSTREAM_TIMEOUT_MS: number;
   CACHE_TTL_LIST_MS: number;
   CACHE_TTL_SOURCES_MS: number;
@@ -68,6 +74,9 @@ export function loadEnv(rawEnv: NodeJS.ProcessEnv = process.env): EnvConfig {
     JKANIME_BASE_URL: parsed.JKANIME_BASE_URL,
     MONOSCHINOS_BASE_URL: parsed.MONOSCHINOS_BASE_URL,
     MAINTENANCE_PROVIDERS: maintenanceProviders,
+    MANGADEX_BASE_URL: parsed.MANGADEX_BASE_URL,
+    NOVELCOOL_BASE_URL: parsed.NOVELCOOL_BASE_URL,
+    MANGA_IMAGE_MAX_BYTES: parsed.MANGA_IMAGE_MAX_BYTES,
     UPSTREAM_TIMEOUT_MS: parsed.UPSTREAM_TIMEOUT_MS,
     CACHE_TTL_LIST_MS: parsed.CACHE_TTL_LIST_MS,
     CACHE_TTL_SOURCES_MS: parsed.CACHE_TTL_SOURCES_MS,

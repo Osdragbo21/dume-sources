@@ -12,6 +12,7 @@ import {
   type SearchResponse,
   type SourcesResponse,
 } from '../providers/index.js';
+import type { MangaProviderRegistry } from '../mangaProviders/index.js';
 import type { TtlCache } from '../utils/cache.js';
 import { runDiagnostics } from '../utils/diagnostics.js';
 import type { FetchLike } from '../utils/http.js';
@@ -19,6 +20,7 @@ import type { FetchLike } from '../utils/http.js';
 export interface ApiRouterOptions {
   version: string;
   registry: ProviderRegistry;
+  mangaRegistry?: MangaProviderRegistry;
   listCache: TtlCache<SearchResponse | EpisodesResponse>;
   sourcesCache: TtlCache<SourcesResponse>;
   diagnosticsCache?: TtlCache<DiagnosticsResponse>;
@@ -113,6 +115,7 @@ export function createApiRouter(options: ApiRouterOptions): Router {
   const {
     version,
     registry,
+    mangaRegistry,
     listCache,
     sourcesCache,
     diagnosticsCache,
@@ -126,6 +129,7 @@ export function createApiRouter(options: ApiRouterOptions): Router {
       name: 'dume-sources',
       version,
       providers: registry.list(),
+      ...(mangaRegistry ? { mangaProviders: mangaRegistry.list() } : {}),
     });
     res.json(payload);
   });

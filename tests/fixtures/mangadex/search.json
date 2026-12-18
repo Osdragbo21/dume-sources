@@ -1,0 +1,29 @@
+{
+  "data": [
+    {
+      "id": "b0b721ff-c388-4486-aa0f-c2b0bb321512",
+      "attributes": {
+        "title": { "ja-ro": "Sousou no Frieren" },
+        "altTitles": [{ "es": "Frieren: Tras finalizar el viaje" }]
+      },
+      "relationships": [
+        {
+          "type": "cover_art",
+          "attributes": { "fileName": "b9a049b0-186b-4714-a83e-bb965458914a.jpg" }
+        }
+      ]
+    },
+    {
+      "id": "6b1eb93e-473a-4ab3-9922-1a66d2a29a4a",
+      "attributes": {
+        "title": { "en": "Naruto" }
+      },
+      "relationships": [
+        {
+          "type": "cover_art",
+          "attributes": { "fileName": "bb223226-a5ca-457b-8a10-ad3ecaea66be.jpg" }
+        }
+      ]
+    }
+  ]
+}
