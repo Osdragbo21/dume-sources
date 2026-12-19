@@ -205,6 +205,58 @@ export function parseJkAnimeEpisodesPage(
   return { episodes, lastPage: computedLastPage };
 }
 
+const JKANIME_PRIORITY_MAP: Record<string, number> = {
+  voe: 1,
+  streamwish: 2,
+  sw: 2,
+  wish: 2,
+  filemoon: 2,
+  byse: 2,
+  mp4upload: 3,
+  yourupload: 3,
+  ok: 3,
+  okru: 3,
+  'ok.ru': 3,
+  mixdrop: 5,
+  mega: 5,
+  doodstream: 5,
+  fembed: 5,
+  streamsb: 5,
+  sb: 5,
+  desu: 6,
+  magi: 6,
+  tengu: 6,
+  streamtape: 7,
+  stape: 7,
+  desuka: 7,
+};
+
+/**
+ * Returns JkAnime-specific server stability priority where 1 is the highest priority.
+ * VOE leads (1), stable embeds follow (2-5), and jkplayer/Streamtape sit last (6-7).
+ */
+export function getJkAnimeServerPriority(server: string): number {
+  const normalized = server.trim().toLowerCase();
+  return JKANIME_PRIORITY_MAP[normalized] ?? getServerPriority(server);
+}
+
+const JKPLAYER_UNAVAILABLE_RE =
+  /a[uú]n no est[aá] disponible aqu[ií]|no est[aá] disponible/i;
+const JKPLAYER_ACTIVE_VIDEO_RE = /(?:\.m3u8|new\s+DPlayer|<video|<source)/i;
+
+/**
+ * Returns true when a jkplayer HTML page displays an unavailable notice or lacks video markers.
+ */
+export function isJkPlayerUnavailable(playerHtml: string): boolean {
+  if (!playerHtml.trim()) {
+    return true;
+  }
+  if (JKPLAYER_UNAVAILABLE_RE.test(playerHtml)) {
+    return true;
+  }
+  return !JKPLAYER_ACTIVE_VIDEO_RE.test(playerHtml);
+}
+
 export function extractJkPlayerM3u8(
   playerHtml: string,
   baseUrl: string,
@@ -221,7 +273,7 @@ export interface JkPlayerDescriptor {
   server: string;
   url: string;
   language: SourceLanguage;
-  resolveHls: boolean;
+  checkAvailability: boolean;
 }
 
 export function parseJkAnimeSourcesHtml(
@@ -271,7 +323,7 @@ export function parseJkAnimeSourcesHtml(
         kind: classifySourceKind(decodedUrl),
         url: decodedUrl,
         language,
-        priority: getServerPriority(server),
+        priority: getJkAnimeServerPriority(server),
       });
       if (validated.success) {
         embedSources.push(validated.data);
@@ -313,13 +365,13 @@ export function parseJkAnimeSourcesHtml(
     const meta = buttonMeta.get(idx);
     const server = meta?.server ?? `jkplayer-${idx}`;
     const language = meta?.language ?? 'SUB';
-    const resolveHls = /\/jkplayer\/(?:tengu|um|umv)(?:[/?#]|$)/i.test(normalizedUrl);
+    const checkAvailability = /\/jkplayer\/tengu(?:[/?#]|$)/i.test(normalizedUrl);
 
     jkPlayers.push({
       server,
       url: normalizedUrl,
       language,
-      resolveHls,
+      checkAvailability,
     });
   }
 
@@ -448,34 +500,36 @@ export class JkAnimeProvider implements SourceProvider {
 
     const resolvedJkSources = await Promise.all(
       jkPlayers.map(async (player): Promise<VideoSource | null> => {
-        let finalUrl = player.url;
-
-        if (player.resolveHls && !signal?.aborted) {
+        if (player.checkAvailability) {
+          if (signal?.aborted) {
+            return null;
+          }
           try {
-            const playerHtml = await fetchHtml(player.url, {
+            const resp = await fetchResponse(player.url, {
+              headers: { Referer: episodeUrl },
               timeoutMs: playerTimeoutMs,
               signal,
               fetchImpl: this.fetchImpl,
             });
-            const m3u8Url = extractJkPlayerM3u8(playerHtml, this.baseUrl);
-            if (m3u8Url) {
-              finalUrl = m3u8Url;
+            if (isJkPlayerUnavailable(resp.body)) {
+              return null;
             }
           } catch {
             if (signal?.aborted) {
               throw new Error('Client disconnected');
             }
-            // Fall back cleanly to the jkplayer embed URL when HLS extraction fails.
-            finalUrl = player.url;
+            return null;
           }
         }
 
+        // Keep jkplayer/um, jkplayer/umv, and jkplayer/tengu as embeds so the browser
+        // resolves signed media tokens from its own IP instead of the backend server IP.
         const validated = videoSourceSchema.safeParse({
           server: player.server,
-          kind: classifySourceKind(finalUrl),
-          url: finalUrl,
+          kind: 'embed',
+          url: player.url,
           language: player.language,
-          priority: getServerPriority(player.server),
+          priority: getJkAnimeServerPriority(player.server),
         });
         return validated.success ? validated.data : null;
       }),

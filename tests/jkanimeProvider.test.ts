@@ -6,10 +6,12 @@ import {
   JkAnimeProvider,
   extractJkAnimePageMeta,
   extractJkPlayerM3u8,
+  isJkPlayerUnavailable,
   parseJkAnimeEpisodesPage,
   parseJkAnimeSearchHtml,
   parseJkAnimeSourcesHtml,
 } from '../src/providers/jkanimeProvider.js';
+import { classifySourceKind } from '../src/providers/types.js';
 import type { FetchLike } from '../src/utils/http.js';
 
 const FIXTURES_DIR = join(process.cwd(), 'tests', 'fixtures', 'jkanime');
@@ -17,6 +19,16 @@ const readFixture = (name: string) => readFileSync(join(FIXTURES_DIR, name), 'ut
 
 describe('jkanimeProvider', () => {
   const baseUrl = 'https://jkanime.net';
+
+  it('classifies Streamtape /e/.../*.mp4 as embed while keeping direct .mp4 and .m3u8 accurate', () => {
+    expect(
+      classifySourceKind('https://streamtape.com/e/Gj8qjeAqrVC1698/ep-24.mp4'),
+    ).toBe('embed');
+    expect(classifySourceKind('https://media.example.com/video/ep1.mp4')).toBe('mp4');
+    expect(
+      classifySourceKind('https://cdn.example.com/hls/master.m3u8?token=xyz'),
+    ).toBe('hls');
+  });
 
   it('parses search results with root slugs and data-setbg/style covers', () => {
     const html = readFixture('search.html');
@@ -99,59 +111,62 @@ describe('jkanimeProvider', () => {
     expect(postedAuth[0]?.body).toBe('_token=test-csrf-token-123');
   });
 
-  it('extracts direct m3u8 from jkplayer HTML and falls back gracefully when a jkplayer fails', async () => {
+  it('orders VOE first, keeps Desu/Magi as jkplayer embeds, omits unavailable Tengu, and classifies Streamtape as embed', async () => {
     expect(extractJkPlayerM3u8(readFixture('jkplayer-um.html'), baseUrl)).toBe(
       'https://nika.playmudos.com/naruto/eURyOWJv.m3u8?st=abc&e=1797471660',
     );
+    expect(isJkPlayerUnavailable(readFixture('jkplayer-tengu-unavailable.html'))).toBe(true);
+    expect(isJkPlayerUnavailable(readFixture('jkplayer-tengu-available.html'))).toBe(false);
 
     const parsed = parseJkAnimeSourcesHtml(readFixture('episode-videos.html'), baseUrl);
     expect(parsed.embedSources.some((s) => s.server === 'Mediafire')).toBe(false);
-    expect(parsed.jkPlayers).toHaveLength(3);
+    expect(parsed.jkPlayers).toHaveLength(4);
 
+    const fetchedUrls: string[] = [];
     const fetchMock: FetchLike = async (input) => {
       const url = String(input);
-      if (url === 'https://jkanime.net/naruto/1/') {
+      fetchedUrls.push(url);
+      if (url === 'https://jkanime.net/kusuriya-no-hitorigoto/24/') {
         return new Response(readFixture('episode-videos.html'), { status: 200 });
       }
-      if (url.includes('/jkplayer/um?')) {
-        return new Response(readFixture('jkplayer-um.html'), { status: 200 });
-      }
       if (url.includes('/jkplayer/tengu?')) {
-        return new Response('Forbidden', { status: 502 });
+        return new Response(readFixture('jkplayer-tengu-unavailable.html'), { status: 200 });
       }
       return new Response('Not found', { status: 404 });
     };
 
     const provider = new JkAnimeProvider({ baseUrl, fetchImpl: fetchMock });
-    const sources = await provider.getSources('naruto', 1);
+    const sources = await provider.getSources('kusuriya-no-hitorigoto', 24);
 
+    // Must not fetch jkplayer/um or jkplayer/umv server-side.
+    expect(fetchedUrls.some((u) => u.includes('/jkplayer/um'))).toBe(false);
     expect(sources).toEqual([
       {
-        server: 'Desu',
-        kind: 'hls',
-        url: 'https://nika.playmudos.com/naruto/eURyOWJv.m3u8?st=abc&e=1797471660',
-        language: 'SUB',
+        server: 'VOE',
+        kind: 'embed',
+        url: 'https://voe.sx/e/vgvhvbrnp6zf',
+        language: 'DUB',
         priority: 1,
+      },
+      {
+        server: 'Filemoon',
+        kind: 'embed',
+        url: 'https://bysekoze.com/e/ooancpqs6npl/',
+        language: 'SUB',
+        priority: 2,
       },
       {
         server: 'Streamwish',
         kind: 'embed',
         url: 'https://hgcloud.to/e/uemeo6olo7yh',
         language: 'SUB',
-        priority: 1,
+        priority: 2,
       },
       {
-        server: 'Tengu',
+        server: 'Mp4upload',
         kind: 'embed',
-        url: 'https://jkanime.net/jkplayer/tengu?u=abc',
+        url: 'https://www.mp4upload.com/embed-z5gd6q5yg6ar.html',
         language: 'SUB',
-        priority: 1,
-      },
-      {
-        server: 'VOE',
-        kind: 'embed',
-        url: 'https://voe.sx/e/vgvhvbrnp6zf',
-        language: 'DUB',
         priority: 3,
       },
       {
@@ -162,6 +177,27 @@ describe('jkanimeProvider', () => {
         priority: 5,
       },
       {
+        server: 'Desu',
+        kind: 'embed',
+        url: 'https://jkanime.net/jkplayer/um?e=xyz',
+        language: 'SUB',
+        priority: 6,
+      },
+      {
+        server: 'Magi',
+        kind: 'embed',
+        url: 'https://jkanime.net/jkplayer/umv?e=magi',
+        language: 'SUB',
+        priority: 6,
+      },
+      {
+        server: 'Streamtape',
+        kind: 'embed',
+        url: 'https://streamtape.com/e/Gj8qjeAqrVC1698/ep-24.mp4',
+        language: 'SUB',
+        priority: 7,
+      },
+      {
         server: 'Desuka',
         kind: 'embed',
         url: 'https://jkanime.net/jkplayer/jk?u=stream/jkmedia/123',
@@ -169,6 +205,31 @@ describe('jkanimeProvider', () => {
         priority: 7,
       },
     ]);
+  });
+
+  it('includes Tengu as embed priority 6 when its jkplayer HTML has video available', async () => {
+    const fetchMock: FetchLike = async (input) => {
+      const url = String(input);
+      if (url === 'https://jkanime.net/naruto/1/') {
+        return new Response(readFixture('episode-videos.html'), { status: 200 });
+      }
+      if (url.includes('/jkplayer/tengu?')) {
+        return new Response(readFixture('jkplayer-tengu-available.html'), { status: 200 });
+      }
+      return new Response('Not found', { status: 404 });
+    };
+
+    const provider = new JkAnimeProvider({ baseUrl, fetchImpl: fetchMock });
+    const sources = await provider.getSources('naruto', 1);
+    const tengu = sources.find((s) => s.server === 'Tengu');
+
+    expect(tengu).toEqual({
+      server: 'Tengu',
+      kind: 'embed',
+      url: 'https://jkanime.net/jkplayer/tengu?u=abc',
+      language: 'SUB',
+      priority: 6,
+    });
   });
 
   it('throws UPSTREAM_PARSE_ERROR when page metadata or video servers are missing', () => {

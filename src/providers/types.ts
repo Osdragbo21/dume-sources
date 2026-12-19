@@ -160,13 +160,26 @@ export function normalizeHttpUrl(
   }
 }
 
+const EMBED_HOST_RE =
+  /(?:^|\.)(?:streamtape|strtape|tapeadsenjoyer|streamwish|hgcloud|filemoon|bysekoze|voe|mixdrop|doodstream|d-s|mp4upload|mega\.nz|ok\.ru|yourupload|filelions)(?:\.[a-z0-9-]+)*$/i;
+
+const EMBED_PATH_RE = /\/(?:e|embed|v)\//i;
+
 /**
  * Classifies a video source URL into 'hls', 'mp4', or 'embed'.
+ * Embed paths (e.g. /e/<id>/video.mp4) and known player hosts always resolve to 'embed'.
  */
 export function classifySourceKind(url: string): SourceKind {
   try {
     const parsed = new URL(url);
-    const pathAndQuery = `${parsed.pathname}${parsed.search}`.toLowerCase();
+    const hostname = parsed.hostname.toLowerCase();
+    const pathname = parsed.pathname;
+
+    if (EMBED_PATH_RE.test(pathname) || EMBED_HOST_RE.test(hostname)) {
+      return 'embed';
+    }
+
+    const pathAndQuery = `${pathname}${parsed.search}`.toLowerCase();
     if (/\.m3u8(?:$|[?#&])/.test(pathAndQuery)) {
       return 'hls';
     }
